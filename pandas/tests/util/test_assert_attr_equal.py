@@ -31,3 +31,15 @@ def test_assert_attr_equal_different_nulls(nulls_fixture, nulls_fixture2):
     else:
         with pytest.raises(AssertionError, match='"na_value" are different'):
             tm.assert_attr_equal("na_value", obj, obj2)
+
+
+def test_assert_attr_equal_tuple_raising_type_error():
+    class TypeErrorOnComparison:
+        def __eq__(self, other):
+            raise TypeError(f"Cannot compare with {other!r}")
+
+    left = SimpleNamespace(name=(TypeErrorOnComparison(),))
+    right = SimpleNamespace(name=(TypeErrorOnComparison(),))
+
+    with pytest.raises(AssertionError, match='"name" are different'):
+        tm.assert_attr_equal("name", left, right)
