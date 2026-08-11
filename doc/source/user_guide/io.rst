@@ -65,11 +65,12 @@ filepath_or_buffer : various
   locations), or any object with a ``read()`` method (such as an open file or
   :class:`~python:io.StringIO`).
 sep : str, defaults to ``','`` for :func:`read_csv`, ``\t`` for :func:`read_table`
-  Delimiter to use. If sep is ``None``, the C engine cannot automatically detect
-  the separator, but the Python parsing engine can, meaning the latter will be
-  used and automatically detect the separator by Python's builtin sniffer tool,
-  :class:`python:csv.Sniffer`. In addition, separators longer than 1 character and
-  different from ``'\s+'`` will be interpreted as regular expressions and
+  Delimiter to use. If sep is ``None`` and ``engine`` is not explicitly set,
+  pandas will use the Python parsing engine and automatically detect the
+  separator by Python's builtin sniffer tool, :class:`python:csv.Sniffer`.
+  Explicitly passing ``engine='c'`` or ``engine='pyarrow'`` with ``sep=None``
+  will raise a ``ValueError``. In addition, separators longer than 1 character
+  and different from ``'\s+'`` will be interpreted as regular expressions and
   will also force the use of the Python parsing engine. Note that regex
   delimiters are prone to ignoring quoted data. Regex example: ``'\\r\\t'``.
 delimiter : str, default ``None``
@@ -1419,7 +1420,9 @@ Automatically "sniffing" the delimiter
 
 ``read_csv`` is capable of inferring delimited (not necessarily
 comma-separated) files, as pandas uses the :class:`python:csv.Sniffer`
-class of the csv module. For this, you have to specify ``sep=None``.
+class of the csv module. For this, you have to specify ``sep=None`` and let
+pandas select the Python parsing engine, or pass ``engine="python"``
+explicitly.
 
 .. ipython:: python
 
@@ -1494,6 +1497,7 @@ back to Python if C-unsupported options are specified.
 
 Currently, options unsupported by the C and pyarrow engines include:
 
+* ``sep=None``
 * ``sep`` other than a single character (e.g. regex separators)
 * ``skipfooter``
 
