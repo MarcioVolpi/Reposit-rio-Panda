@@ -512,6 +512,51 @@ def test_dti_tz_localize_nonexistent_shift_past_last_transition():
     tm.assert_index_equal(result, dti.tz_localize(tz, nonexistent=shift))
 
 
+@pytest.mark.parametrize("shift", [Timedelta.max, Timedelta(days=100_000)])
+def test_dti_tz_localize_nonexistent_timedelta_shift_overflow(shift):
+    # GH#66697 the shift itself left the representable range, which used to wrap
+    #  int64 and come back as a date roughly 292 years in the past
+    dti = DatetimeIndex([Timestamp("2011-03-13 02:30")]).as_unit("ns")
+
+    with pytest.raises(OutOfBoundsDatetime, match="overflows past"):
+        dti.tz_localize("US/Eastern", nonexistent=shift)
+
+    with pytest.raises(OutOfBoundsDatetime, match="overflows past"):
+        dti[0].tz_localize("US/Eastern", nonexistent=shift)
+
+
+@pytest.mark.parametrize(
+    "tz, start_ts",
+    [
+        # US/Eastern still has a DST rule past the last cached transition, so the
+        #  two reach the offset that applies by different routes
+        ("US/Eastern", "2011-03-13 02:30"),
+        ("America/Sao_Paulo", "2018-11-04 00:30"),
+    ],
+)
+def test_dti_tz_localize_nonexistent_timedelta_shift_to_utc_overflow(tz, start_ts):
+    # GH#66697 the shifted wall time is representable but its UTC instant is not,
+    #  since both zones are west of UTC.  The shift block now reports that itself
+    #  rather than leaving it to whichever consumer next boxes the value.
+    dti = DatetimeIndex([Timestamp(start_ts)]).as_unit("ns")
+    shift = Timedelta(Timestamp.max._value - 3600 * 10**9 - dti.asi8[0], "ns")
+
+    with pytest.raises(OutOfBoundsDatetime, match="overflows past"):
+        dti.tz_localize(tz, nonexistent=shift)
+
+
+def test_dti_tz_localize_nonexistent_timedelta_shift_onto_nat_sentinel():
+    # GH#66697 shifting a nonexistent time to a wall time whose UTC instant is
+    #  exactly the NaT sentinel, one below Timestamp.min, used to come back as a
+    #  missing value.  Asia/Tokyo's +9 offset is what makes the two line up.
+    dti = DatetimeIndex([Timestamp("1948-05-02 00:30")]).as_unit("ns")
+    jst = 9 * 3600 * 10**9
+    shift = Timedelta(Timestamp.min._value - 1 + jst - dti.asi8[0], "ns")
+
+    with pytest.raises(OutOfBoundsDatetime, match="underflows past"):
+        dti.tz_localize("Asia/Tokyo", nonexistent=shift)
+
+
 def _make_tzfile_ending_in_spring_forward(filename):
     """
     Build a UTC+11/UTC+12 zone whose final transition is a spring-forward.
